@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fake News Detector — Transformer Classification</title>
+  <style>
+    :root {
+      --bg: #faf8f3;
+      --surface: #ffffff;
+      --border: #dcd6ca;
+      --ink: #1b1a17;
+      --muted: #6c675e;
+      --accent-red: #b52b27;
+      --accent-green: #1f6e43;
+      --bar-bg: #ebe6dc;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #999;
+    }
+    .dot.ok { background: var(--accent-green); }
+    .dot.warn { background: var(--accent-red); }
+
+    h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(32px, 5vw, 48px);
+      font-weight: 700;
+      margin: 0 0 8px;
+      letter-spacing: -0.02em;
+    }
+    h1 em {
+      color: var(--accent-red);
+      font-style: italic;
+    }
+
+    .subtitle {
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      color: var(--muted);
+      font-size: 16px;
+      margin: 0 0 18px;
+    }
+
+    .rule {
+      border: 0;
+      border-top: 2px solid var(--ink);
+      border-bottom: 1px solid var(--ink);
+      height: 4px;
+      margin: 0 0 24px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 22px 24px;
+      margin-bottom: 20px;
+    }
+
+    .step-label {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .card h2 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 22px;
+      margin: 0 0 14px;
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    input[type="text"], textarea, select {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: #fffdf9;
+      color: var(--ink);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 15px;
+      padding: 10px 12px;
+      border-radius: 2px;
+    }
+    input[type="text"] { margin-bottom: 12px; }
+    textarea { min-height: 120px; resize: vertical; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 14px;
+    }
+
+    .controls select {
+      flex: 1 1 280px;
+      font-family: inherit;
+      font-size: 13px;
+      background: var(--surface);
+    }
+
+    button {
+      border: 1px solid var(--ink);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 2px;
+    }
+    button.primary {
+      background: var(--ink);
+      color: #fff;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    button.secondary {
+      border-color: var(--border);
+      color: var(--ink);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 20px;
+    }
+
+    .verdict-text {
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-weight: 700;
+      font-size: 36px;
+      margin: 4px 0 8px;
+      text-decoration: underline;
+      text-underline-offset: 6px;
+    }
+    .verdict-real { color: var(--accent-green); }
+    .verdict-fake { color: var(--accent-red); }
+
+    .meta-row {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+
+    .prob-row {
+      margin: 12px 0;
+    }
+    .prob-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .bar-track {
+      height: 10px;
+      background: var(--bar-bg);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+    .bar-real { background: var(--accent-green); }
+    .bar-fake { background: var(--accent-red); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .error-banner {
+      background: #fdf2f2;
+      border: 1px solid #e6b8b7;
+      color: var(--accent-red);
+      padding: 10px 14px;
+      font-size: 13px;
+      margin-top: 12px;
+      display: none;
+    }
+
+    .muted-note {
+      font-size: 13px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div id="header-meta">ABES ENGINEERING COLLEGE · CSE (DATA SCIENCE) · <span id="api-status-text">CHECKING API...</span></div>
+      <div class="pill">
+        <span class="dot" id="status-dot"></span>
+        <span id="model-badge">Theme: Paper · ONNX</span>
+      </div>
+    </div>
+
+    <h1>Fake News <em>Detector</em></h1>
+    <p class="subtitle">
+      Transformer-based binary Real vs. Fake news classification powered by DistilBERT, BERT, and RoBERTa.
+    </p>
+    <hr class="rule" />
+
+    <section class="card">
+      <div class="step-label">STEP 01</div>
+      <h2>Submit an article</h2>
+
+      <label class="field-label" for="title-input">Headline / Title (optional)</label>
+      <input id="title-input" type="text" placeholder="Enter news headline..." />
+
+      <label class="field-label" for="text-input">Article Text</label>
+      <textarea id="text-input" placeholder="Paste news article text here..."></textarea>
+
+      <div class="controls">
+        <button id="check-btn" class="primary" type="button">Check article</button>
+        <select id="preset-select" aria-label="Choose a preset sample article">
+          <option value="">Load a demo article...</option>
+        </select>
+        <button id="fact-check-btn" class="secondary" type="button">Fact-check online</button>
+        <button id="clear-btn" class="secondary" type="button">Clear</button>
+      </div>
+      <div id="error-box" class="error-banner"></div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <div class="step-label">STEP 02</div>
+        <h2>Verdict</h2>
+        <div id="verdict-placeholder" class="muted-note">
+          Submit an article above to classify it as Real or Fake.
+        </div>
+        <div id="verdict-result" style="display: none;">
+          <div id="verdict-title" class="verdict-text">Likely Real</div>
+          <div class="meta-row">
+            <span>Confidence: <strong id="confidence-val">—</strong></span>
+            <span>Latency: <strong id="latency-val">—</strong></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="step-label">PROBABILITY BREAKDOWN</div>
+        <h2>Class Scores</h2>
+        <div class="prob-row">
+          <div class="prob-header">
+            <span>Real News</span>
+            <span id="prob-real-text">0.0%</span>
+          </div>
+          <div class="bar-track">
+            <div id="prob-real-bar" class="bar-fill bar-real"></div>
+          </div>
+        </div>
+        <div class="prob-row">
+          <div class="prob-header">
+            <span>Fake News</span>
+            <span id="prob-fake-text">0.0%</span>
+          </div>
+          <div class="bar-track">
+            <div id="prob-fake-bar" class="bar-fill bar-fake"></div>
+          </div>
+        </div>
+        <p class="muted-note" style="margin-top: 14px;">
+          Note: Automated classification is an assistive signal and not a substitute for primary-source verification.
+        </p>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="step-label">BENCHMARK</div>
+      <h2>Transformer Model Comparison</h2>
+      <div id="comparison-container" class="muted-note">
+        Loading evaluation metrics...
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const titleInput = document.getElementById("title-input");
+    const textInput = document.getElementById("text-input");
+    const checkBtn = document.getElementById("check-btn");
+    const presetSelect = document.getElementById("preset-select");
+    const factCheckBtn = document.getElementById("fact-check-btn");
+    const clearBtn = document.getElementById("clear-btn");
+    const errorBox = document.getElementById("error-box");
+
+    const verdictPlaceholder = document.getElementById("verdict-placeholder");
+    const verdictResult = document.getElementById("verdict-result");
+    const verdictTitle = document.getElementById("verdict-title");
+    const confidenceVal = document.getElementById("confidence-val");
+    const latencyVal = document.getElementById("latency-val");
+    const probRealText = document.getElementById("prob-real-text");
+    const probFakeText = document.getElementById("prob-fake-text");
+    const probRealBar = document.getElementById("prob-real-bar");
+    const probFakeBar = document.getElementById("prob-fake-bar");
+
+    let presets = [];
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = "block";
+    }
+    function clearError() {
+      errorBox.textContent = "";
+      errorBox.style.display = "none";
+    }
+
+    async function loadHealth() {
+      const statusText = document.getElementById("api-status-text");
+      const dot = document.getElementById("status-dot");
+      const badge = document.getElementById("model-badge");
+      try {
+        const res = await fetch("/api/health");
+        const data = await res.json();
+        if (data.ready) {
+          statusText.textContent = "API CONNECTED";
+          dot.classList.add("ok");
+          badge.textContent = `Theme: Paper · ONNX INT8 (${data.int8_size_mb ?? "?"} MB)`;
+        } else {
+          statusText.textContent = "MODEL NOT LOADED";
+          dot.classList.add("warn");
+          badge.textContent = "Theme: Paper · Waiting for ONNX";
+        }
+      } catch {
+        statusText.textContent = "API OFFLINE";
+        dot.classList.add("warn");
+      }
+    }
+
+    async function loadPresets() {
+      const res = await fetch("/api/presets");
+      const data = await res.json();
+      presets = data.presets || [];
+      presets.forEach((p) => {
+        const opt = document.createElement("option");
+        opt.value = p.id;
+        opt.textContent = p.label;
+        presetSelect.appendChild(opt);
+      });
+      if (presets.length > 0) {
+        presetSelect.value = presets[0].id;
+        titleInput.value = presets[0].title;
+        textInput.value = presets[0].text;
+      }
+    }
+
+    async function loadComparison() {
+      const container = document.getElementById("comparison-container");
+      try {
+        const res = await fetch("/api/comparison");
+        const data = await res.json();
+        const models = data.models || [];
+        if (models.length === 0) {
+          container.textContent = "No model comparison metrics recorded yet. Run train_compare.py to populate this table.";
+          return;
+        }
+        const rows = models.map((m) => {
+          const tm = m.test_metrics || {};
+          return `
+            <tr>
+              <td><strong>${m.hf_name}</strong></td>
+              <td>${(tm.accuracy * 100).toFixed(2)}%</td>
+              <td>${(tm.precision * 100).toFixed(2)}%</td>
+              <td>${(tm.recall * 100).toFixed(2)}%</td>
+              <td>${(tm.f1 * 100).toFixed(2)}%</td>
+              <td>${(tm.roc_auc * 100).toFixed(2)}%</td>
+              <td>${m.avg_inference_ms} ms</td>
+              <td>${m.model_size_mb} MB</td>
+            </tr>
+          `;
+        }).join("");
+
+        container.innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Accuracy</th>
+                <th>Precision</th>
+                <th>Recall</th>
+                <th>F1-Score</th>
+                <th>ROC-AUC</th>
+                <th>Latency</th>
+                <th>Size</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        `;
+      } catch {
+        container.textContent = "Unable to load benchmark comparison.";
+      }
+    }
+
+    presetSelect.addEventListener("change", () => {
+      const chosen = presets.find((p) => p.id === presetSelect.value);
+      if (chosen) {
+        titleInput.value = chosen.title;
+        textInput.value = chosen.text;
+        clearError();
+      }
+    });
+
+    clearBtn.addEventListener("click", () => {
+      titleInput.value = "";
+      textInput.value = "";
+      presetSelect.value = "";
+      verdictPlaceholder.style.display = "block";
+      verdictResult.style.display = "none";
+      probRealText.textContent = "0.0%";
+      probFakeText.textContent = "0.0%";
+      probRealBar.style.width = "0%";
+      probFakeBar.style.width = "0%";
+      clearError();
+    });
+
+    factCheckBtn.addEventListener("click", () => {
+      const query = (titleInput.value.trim() || textInput.value.trim().slice(0, 140));
+      if (!query) {
+        showError("Enter a headline or snippet before searching.");
+        return;
+      }
+      const url = `https://www.google.com/search?q=${encodeURIComponent(query + " fact check")}`;
+      window.open(url, "_blank", "noopener,noreferrer");
+    });
+
+    checkBtn.addEventListener("click", async () => {
+      clearError();
+      checkBtn.disabled = true;
+      checkBtn.textContent = "Analyzing...";
+      try {
+        const res = await fetch("/api/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: titleInput.value,
+            text: textInput.value,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showError(data.detail || "Prediction failed.");
+          return;
+        }
+        verdictPlaceholder.style.display = "none";
+        verdictResult.style.display = "block";
+        verdictTitle.textContent = data.verdict;
+        verdictTitle.className = "verdict-text " + (data.label === "Real" ? "verdict-real" : "verdict-fake");
+        confidenceVal.textContent = `${(data.confidence * 100).toFixed(1)}%`;
+        latencyVal.textContent = `${data.latency_ms} ms`;
+
+        const realPct = (data.probabilities.Real * 100).toFixed(1) + "%";
+        const fakePct = (data.probabilities.Fake * 100).toFixed(1) + "%";
+        probRealText.textContent = realPct;
+        probFakeText.textContent = fakePct;
+        probRealBar.style.width = realPct;
+        probFakeBar.style.width = fakePct;
+      } catch (err) {
+        showError("Network error contacting /api/predict.");
+      } finally {
+        checkBtn.disabled = false;
+        checkBtn.textContent = "Check article";
+      }
+    });
+
+    loadHealth();
+    loadPresets();
+    loadComparison();
+  </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "source_checkpoint": "artifacts/models/distilbert",
+  "model_file": "model_int8.onnx",
+  "max_length": 256,
+  "id2label": {
+    "0": "Real",
+    "1": "Fake"
+  },
+  "fp32_size_mb": 255.56,
+  "int8_size_mb": 64.28,
+  "pt_pred": 0,
+  "ort_int8_pred": 0
+}
