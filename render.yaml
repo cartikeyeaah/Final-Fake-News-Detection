@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: fake-news-detector
+    name: fake-news-detection
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
